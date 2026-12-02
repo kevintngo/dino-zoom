@@ -48,6 +48,7 @@ export async function load(only) {
         return m.default
       } catch (err) {
         console.warn(`scene ${id} did not load: ${err.message}`)
+        if (typeof window !== 'undefined' && window.__mark) window.__mark(`scene ${id} did not load: ${err.message}`)
         return blank(id, ma, ratio)
       }
     })

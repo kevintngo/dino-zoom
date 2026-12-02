@@ -7,8 +7,128 @@
 <meta name="description" content="An endless zoom through the history of the dinosaurs, drawn live in wax crayon and ballpoint, for the rabbit r1.">
 <meta name="theme-color" content="#F5F0E3">
 <link rel="icon" href="../assets/icon-32.png" type="image/png" sizes="32x32">
+<style>
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #f5f0e3;
+  color: #1c2450;
+}
+
+#diag {
+  position: fixed;
+  left: 3px;
+  right: 3px;
+  bottom: 30px;
+  max-height: 150px;
+  overflow: hidden;
+  padding: 2px 4px 3px;
+  background: #f5f0e3;
+  border: 1px solid #1c2450;
+  border-radius: 3px;
+  font: 9px/1.3 sans-serif;
+  white-space: pre-wrap;
+  word-break: break-word;
+  pointer-events: none;
+  z-index: 5;
+}
+
+#diag[hidden] {
+  display: none;
+}
+</style>
+<script>
+(function () {
+  var t0 = Date.now()
+  var lines = []
+  var tail = ''
+  var probing = /[?&]probe/.test(location.search)
+  var failed = false
+  var drawn = false
+  function el() {
+    return document.getElementById('diag')
+  }
+  function show() {
+    var d = el()
+    if (!d) return
+    if (probing || failed) d.hidden = false
+    d.textContent = lines.join('\n') + (tail ? '\n' + tail : '')
+  }
+  function stamp() {
+    return ((Date.now() - t0) / 1000).toFixed(1) + 's '
+  }
+  function mark(msg) {
+    lines.push(stamp() + msg)
+    if (lines.length > 10) lines.splice(3, lines.length - 10)
+    if (/^first frame/.test(msg)) drawn = true
+    show()
+  }
+  function fail(msg) {
+    failed = true
+    mark(msg)
+  }
+  function heap() {
+    var m = performance && performance.memory
+    return m ? ' · heap ' + Math.round(m.usedJSHeapSize / 1048576) + ' of ' + Math.round(m.jsHeapSizeLimit / 1048576) + ' MB' : ''
+  }
+  window.__mark = mark
+  window.__fail = fail
+  window.addEventListener(
+    'error',
+    function (e) {
+      var t = e.target
+      if (t && t !== window && (t.src || t.href)) fail('could not load ' + String(t.src || t.href).split('/').slice(-2).join('/'))
+      else fail('error: ' + (e.message || 'unknown') + (e.filename ? ' at ' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno : ''))
+    },
+    true
+  )
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e.reason
+    fail('rejected: ' + (r && r.message ? r.message : String(r)))
+  })
+  var ua = navigator.userAgent
+  var chrome = (ua.match(/Chrome\/[\d.]+/) || ['no Chrome in UA'])[0]
+  mark('page running · ' + chrome + ' · ' + innerWidth + '×' + innerHeight + ' at ' + (window.devicePixelRatio || 1) + 'x')
+  var gl = null
+  var kind = 'none'
+  try {
+    var c = document.createElement('canvas')
+    gl = c.getContext('webgl2')
+    if (gl) kind = 'webgl2'
+    else {
+      gl = c.getContext('webgl') || c.getContext('experimental-webgl')
+      if (gl) kind = 'webgl1 only'
+    }
+  } catch (err) {
+    kind = 'error ' + err.message
+  }
+  var gpu = ''
+  if (gl) {
+    var dbg = gl.getExtension('WEBGL_debug_renderer_info')
+    gpu = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).slice(0, 60)
+    var lose = gl.getExtension('WEBGL_lose_context')
+    if (lose) lose.loseContext()
+  }
+  mark('gl: ' + kind + (gpu ? ' · ' + gpu : ''))
+  mark('modules: ' + ('noModule' in document.createElement('script') ? 'yes' : 'NO') + ' · workers: ' + (typeof Worker !== 'undefined' ? 'yes' : 'no') + ' · r1 sdk: ' + (typeof window.PluginMessageHandler !== 'undefined' || !!window.creationStorage ? 'yes' : 'no'))
+  document.addEventListener('DOMContentLoaded', function () {
+    show()
+  })
+  window.addEventListener('load', function () {
+    mark('load event')
+  })
+  setInterval(function () {
+    tail = stamp() + (drawn ? 'running' : 'working') + heap()
+    show()
+  }, 1000)
+  setTimeout(function () {
+    if (!drawn) fail('nothing drawn after 15 s')
+  }, 15000)
+})()
+</script>
 <link rel="preload" href="../assets/fonts/KevinSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../src/style.css">
+<link rel="stylesheet" href="../src/style.css?v=2" onload="window.__mark && window.__mark('css loaded')">
 </head>
 <body>
 <h1 class="unseen">Deep time: an endless zoom through the history of the dinosaurs</h1>
@@ -20,7 +140,8 @@
 </div>
 <div id="probe" hidden></div>
 <div id="sorry" hidden></div>
+<div id="diag" hidden></div>
 <noscript><p class="plain">This drawing is made by JavaScript as you watch, so it needs JavaScript turned on.</p></noscript>
-<script type="module" src="../src/app.js"></script>
+<script type="module" src="../src/app.js?v=2"></script>
 </body>
 </html>

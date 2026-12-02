@@ -3,6 +3,9 @@ import { createStage } from './engine/stage.js'
 import { clamp, smooth } from './engine/rng.js'
 import { load } from './scenes/index.js'
 
+const mark = window.__mark || (() => {})
+const fail = window.__fail || mark
+mark('app running')
 const canvas = document.getElementById('zoom')
 const when = document.getElementById('when')
 const status = document.getElementById('scene')
@@ -15,17 +18,23 @@ const still = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 let R = null
 let failure = ''
+const r0 = performance.now()
 try {
   R = createRenderer(canvas)
 } catch (err) {
   failure = String((err && err.message) || err)
 }
+if (R) mark(`renderer ready in ${Math.round(performance.now() - r0)} ms`)
+else fail(`renderer failed: ${failure.slice(0, 140) || 'no webgl2 context'}`)
+canvas.addEventListener('webglcontextlost', () => fail('webgl context lost'))
 if (!R) {
   document.getElementById('tag').hidden = true
   const sorry = document.getElementById('sorry')
   if (r1 || probing) {
     const { capabilities, report } = await import('./probe.js')
     report(sorry, { ...capabilities(), error: failure })
+    const diag = document.getElementById('diag')
+    if (diag) diag.style.display = 'none'
   } else sorry.hidden = false
   window.__ready = true
   throw new Error(failure || 'no webgl2')
@@ -33,6 +42,7 @@ if (!R) {
 
 const only = params.get('only')
 const list = await load(only ? only.split(',') : null)
+mark(`${list.length} scenes loaded`)
 if (params.has('solo')) for (const d of list) d.solo = true
 const stage = createStage(R, list)
 for (const note of stage.check()) console.warn(note)
@@ -52,6 +62,7 @@ const state = {
   intro: shot || still.matches || params.has('pos') ? 1 : 0.2,
   loop: null,
   rush: false,
+  drawn: false,
   res: 1
 }
 state.goal = state.pos
@@ -67,12 +78,14 @@ const builder = (() => {
       if (m.kind === 'built') b.ready.set(m.i, m.layers)
       else if (m.kind === 'failed') {
         console.warn(`scene ${m.i} failed in the background: ${m.error}`)
+        mark(`worker build ${m.i} failed: ${m.error}`)
         b.ready.set(m.i, null)
       }
     }
     w.onerror = (e) => {
       b.alive = false
       console.warn(`background builder stopped: ${e.message}`)
+      mark(`worker stopped: ${e.message || 'no message'}`)
     }
     b.ask = (i) => {
       if (!b.alive || b.pending.has(i) || b.ready.has(i)) return
@@ -135,16 +148,22 @@ function caption() {
   }
 }
 
+function built(i) {
+  const s = stage.scenes[stage.mod(i)]
+  const b = stage.stats.build[s.def.id]
+  if (b) mark(`built ${s.def.id} in ${b.ms} ms${b.worker ? ' (worker)' : ''}`)
+}
+
 function ensure() {
   const j = Math.floor(state.pos)
   const far = (i) => {
     const d = stage.mod(i - j)
-    return d > 4 && d < stage.count - 2
+    return d > (r1 ? 2 : 4) && d < stage.count - (r1 ? 1 : 2)
   }
   for (const s of stage.scenes) if (s.built && far(s.i)) stage.release(s.i)
   if (builder) for (const i of [...builder.ready.keys()]) if (far(i)) builder.ready.delete(i)
   const bg = builder && builder.alive
-  for (const d of [0, 1, 2, -1, 3]) {
+  for (const d of r1 ? [0, 1, 2] : [0, 1, 2, -1, 3]) {
     const s = stage.scenes[stage.mod(j + d)]
     if (s.built) continue
     if (bg) {
@@ -152,17 +171,20 @@ function ensure() {
         const pre = builder.ready.get(s.i)
         builder.ready.delete(s.i)
         stage.build(s.i, pre || undefined)
+        built(s.i)
         return true
       }
       builder.ask(s.i)
       if (d === 0 || (d === 1 && state.pos - j > 0.1)) {
         stage.build(s.i)
+        built(s.i)
         return true
       }
       continue
     }
-    if (d !== 3) {
+    if (d !== 3 && !(r1 && d === 2)) {
       stage.build(j + d)
+      built(j + d)
       return true
     }
   }
@@ -212,6 +234,10 @@ function frame(now) {
   paint()
   caption()
   const cost = performance.now() - t0
+  if (!state.drawn) {
+    state.drawn = true
+    mark(`first frame drawn in ${Math.round(cost)} ms`)
+  }
   if (dt > 0.026) {
     slow++
     good = 0
@@ -350,7 +376,9 @@ if (shot) {
   }
   window.__ready = true
 } else {
+  const b0 = performance.now()
   stage.build(Math.floor(state.pos))
+  mark(`built ${stage.scenes[stage.mod(Math.floor(state.pos))].def.id} in ${Math.round(performance.now() - b0)} ms`)
   canvas.addEventListener(
     'wheel',
     (e) => {

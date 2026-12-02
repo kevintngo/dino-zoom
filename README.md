@@ -78,10 +78,15 @@ that window exactly, drawn at the device's own pixel density. Turn the scroll wh
 side button to pause, hold it to rush forward, and tilt the r1 for a little parallax.
 
 - Install it by scanning `r1/qr-app.png` with the r1 (creations, then add with a QR code). The code holds the JSON
-  rabbit's creations use: title, url, description, icon and color, pointing at `https://kevintngo.github.io/dino-zoom/r1/`.
+  rabbit's creations use: title, url, description, icon and color, pointing at `https://kevintngo.github.io/dino-zoom/r1/?v=2`.
 - `r1/qr-test.png` installs the same page with `?probe`: a readout of the GPU, the window and its real pixels, the
   browser version, frames per second and build times. If the r1's WebView has no WebGL 2, or the shaders fail on its
   GPU, the page shows a report of what it found instead of a blank screen.
+- The page carries its own start-up log, written in plain early JavaScript so it runs before anything else can fail:
+  whether the page and WebGL work, each step of loading with its time, memory, and any error. The test code shows it
+  all the time; the app shows it only if something fails or nothing is drawn within 15 seconds.
+- The r1 caches a creation by its install URL, so a new version reaches the device through a new code with a bumped
+  `?v=` in its URL.
 - The creation's JavaScript hooks are in rabbit's [creations SDK](https://github.com/rabbit-hmi-oss/creations-sdk):
   `scrollUp`, `scrollDown`, `sideClick`, `longPressStart`, `longPressEnd` and `window.creationSensors`.
 
