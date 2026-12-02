@@ -1,0 +1,30 @@
+export const PAPER = '#F5F0E3'
+
+export const C = {
+  paper: '#F5F0E3',
+  scarlet: '#CF2A2A',
+  tangerine: '#EE7A22',
+  marigold: '#F3B733',
+  butter: '#F6D97A',
+  leaf: '#6FA34A',
+  deep: '#3F7D45',
+  pine: '#2C5A40',
+  moss: '#8A9A45',
+  teal: '#2E8C8A',
+  lagoon: '#5FB3AE',
+  sky: '#8CBBDB',
+  mist: '#C7DCE4',
+  dusk: '#5E7FA8',
+  navy: '#2A3A6A',
+  umber: '#8A5A3C',
+  bark: '#5C3D2B',
+  sand: '#E2C28B',
+  clay: '#C9774A',
+  rose: '#E9948B',
+  peach: '#F4B98E',
+  ivory: '#F3EAD3',
+  stone: '#A9A294',
+  slate: '#6F7C86',
+  ash: '#8F8A84',
+  black: '#26221F'
+}

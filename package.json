@@ -1,0 +1,10 @@
+{
+  "name": "deep-time",
+  "private": true,
+  "type": "module",
+  "description": "An endless zoom through the history of the dinosaurs, drawn live in wax crayon and ballpoint.",
+  "scripts": {
+    "dev": "node tools/serve.mjs",
+    "shot": "node tools/shot.mjs"
+  }
+}

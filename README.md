@@ -1,0 +1,82 @@
+# Deep time
+
+An endless zoom through the history of the dinosaurs, drawn live in wax crayon and blue ballpoint. Nothing in it is an
+image: every stroke is made by code as you watch, so every stroke can move.
+
+Twenty scenes make one loop. Each holds one round thing: a sun, a splash, a lava bubble, a moon, an eye, a nest, a
+comet. Go toward it and its crayon un-draws itself, the next world is drawn inside it stroke by stroke, and then you
+are in it. The last scene's egg opens onto the first scene's dawn.
+
+| # | scene | years ago | you go into |
+| --- | --- | --- | --- |
+| 1 | Dawn: the first dinosaurs hatch by a lake | 231 M | the rising sun |
+| 2 | Run: hatchlings chased by a Postosuchus | 228 M | a splash in the stream |
+| 3 | The long rain: a Plateosaurus herd fords a flood | 215 M | a break in the storm |
+| 4 | The fire mountains: Coelophysis leap a lava crack | 201 M | a lava bubble |
+| 5 | The quiet sea: ichthyosaurs through a shoal | 180 M | an ammonite's coil |
+| 6 | Giants: sauropods in the morning mist | 150 M | a dewdrop on a fern |
+| 7 | Moon hunt: two Allosaurus and a Stegosaurus | 149 M | the full moon |
+| 8 | First flight: Archaeopteryx | 147 M | a bird's eye |
+| 9 | The first flowers: an Iguanodon family | 125 M | the heart of a bloom |
+| 10 | Winter: feathered tyrannosaurs under an aurora | 120 M | a hole in the ice |
+| 11 | The river king: Spinosaurus strikes | 97 M | an arch of mangrove roots |
+| 12 | The cliffs: a mosasaur breaches under a Pteranodon | 86 M | the barrel of a wave |
+| 13 | The nursery: a Maiasaura colony and an egg thief | 76 M | a nest |
+| 14 | The kings: T. rex and Triceratops clash | 68 M | the dust of the clash |
+| 15 | The last evening: a calf sees a red star | 66 M | the calf's eye |
+| 16 | The red star: everyone looks up | 66 M | the comet |
+| 17 | The light: the world is un-drawn | 66 M | the light |
+| 18 | The long night: the calf alone in the ash | 66 M | a warm burrow |
+| 19 | Green again: the birds that made it | 62 M | a drop of amber |
+| 20 | Still here: a robin, and its shadow | today | an egg |
+
+A tangerine dragonfly is hidden in every scene. The young ones of the story have three freckles under the eye.
+Scarlet belongs to the comet, and then to the robin.
+
+**See it:** <https://kevintngo.github.io/dino-zoom/>
+
+## Run it
+
+```bash
+node tools/serve.mjs
+```
+
+then open <http://127.0.0.1:5313>. No build step and no dependencies: plain ES modules and WebGL 2.
+
+Scroll, drag, pinch, or press ↓ ↑ to travel; left alone it drifts inward and lingers on each scene. Space or the button
+pauses. Move the pointer and the animals watch it; tap one and it reacts. With *reduce motion* set, nothing moves until
+you move it.
+
+## How it works
+
+| where | what |
+| --- | --- |
+| `index.html`, `src/style.css`, `src/app.js` | the page: one canvas, the caption, input, the drift, the resolution that adapts to the device |
+| `src/engine/shaders.js` | the two tools. A stroke is a ribbon; the fragment shader works out, from the distance along and across it, how a crayon or a ballpoint would have left it: lanes and grooves of the stick face, ragged edges, a heavy start and a lifting end, pen blobs, skips and thinning ink. Then the paper's tooth decides which grains took the wax |
+| `src/engine/paper.js` | the tooth: short fibers laid over each other and ranked, made once as a texture. It is glued to the drawing, and finer grain fades in as you zoom, so strokes stay crisp at any depth |
+| `src/engine/hand.js` | the hand: slow drift, small hesitations, loops that overshoot or stop short |
+| `src/engine/ink.js` | the drawing tools scenes use: `wax`, `pen`, `scribble`, `hatch`, `stipple`, and so on |
+| `src/engine/rig.js` | bones. Animals are drawn once and their strokes follow a skeleton in the vertex shader |
+| `src/engine/stage.js` | the zoom: scenes nested through their windows (a stencil), depth layers, veils that un-draw, the reveal that draws the next scene on |
+| `src/engine/builder.js` | a worker that makes the strokes of the scenes ahead, so travelling never stalls |
+| `src/kit/` | shared drawing (skies, plants, animal parts) and each scene's own animals, named after the scene |
+| `src/scenes/` | the twenty scenes; their order is in `index.js` |
+| `docs/STORY.md` | the story and every scene's brief |
+| `docs/SCENES.md`, `docs/BRIEF.md` | everything needed to draw a new scene |
+| `tools/shot.mjs` | renders stills with headless Chrome for checking work |
+| `lab.html` | a test sheet of the two tools |
+
+The crayon and the pen are a real-time port of the tools made for the film *Still Here* (a history of the dinosaurs on
+one sheet of paper), where each frame took a fraction of a second on the CPU. Here they run in a shader, and the line
+trembles on twos as it did there.
+
+## Looking at a scene
+
+```bash
+node tools/shot.mjs --query "only=hatch&solo=1" --size 1440x810 --out out/hatch.png --shot "pos=0,time=3"
+node tools/shot.mjs --size 960x540 --out out/z.png --shot "tag=a,pos=0.4,time=4" --shot "tag=b,pos=12.6,time=8"
+node tools/shot.mjs --size 1440x810 --dpr 2 --out out/b.png --shot "pos=13" --eval "window.__bench(60, 13, 14)"
+```
+
+`pos` is the zoom in scenes (12.6 is 60% of the way from scene 13 into scene 14), `time` the animation clock. The last
+line measures frame times through one scene.

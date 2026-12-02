@@ -1,0 +1,376 @@
+import { createRenderer } from './engine/gl.js'
+import { createStage } from './engine/stage.js'
+import { clamp, smooth } from './engine/rng.js'
+import { load } from './scenes/index.js'
+
+const canvas = document.getElementById('zoom')
+const when = document.getElementById('when')
+const status = document.getElementById('scene')
+const pauseButton = document.getElementById('pause')
+const params = new URLSearchParams(location.search)
+const shot = params.has('shot')
+const still = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+const R = createRenderer(canvas)
+if (!R) {
+  document.getElementById('sorry').hidden = false
+  document.getElementById('tag').hidden = true
+  window.__ready = true
+  throw new Error('no webgl2')
+}
+
+const only = params.get('only')
+const list = await load(only ? only.split(',') : null)
+if (params.has('solo')) for (const d of list) d.solo = true
+const stage = createStage(R, list)
+for (const note of stage.check()) console.warn(note)
+
+const state = {
+  pos: Number(params.get('pos') ?? 0),
+  goal: null,
+  time: Number(params.get('time') ?? 0),
+  paused: false,
+  touched: 0,
+  started: false,
+  pointer: [0, 0],
+  look: [0, 0],
+  point: null,
+  pointed: -1e9,
+  poke: null,
+  intro: shot || still.matches || params.has('pos') ? 1 : 0.2,
+  res: 1
+}
+state.goal = state.pos
+
+const builder = (() => {
+  if (shot || params.has('sync') || typeof Worker === 'undefined') return null
+  try {
+    const w = new Worker(new URL('./engine/builder.js', import.meta.url), { type: 'module' })
+    const b = { ready: new Map(), pending: new Set(), alive: true }
+    w.onmessage = (e) => {
+      const m = e.data
+      b.pending.delete(m.i)
+      if (m.kind === 'built') b.ready.set(m.i, m.layers)
+      else if (m.kind === 'failed') {
+        console.warn(`scene ${m.i} failed in the background: ${m.error}`)
+        b.ready.set(m.i, null)
+      }
+    }
+    w.onerror = (e) => {
+      b.alive = false
+      console.warn(`background builder stopped: ${e.message}`)
+    }
+    b.ask = (i) => {
+      if (!b.alive || b.pending.has(i) || b.ready.has(i)) return
+      b.pending.add(i)
+      w.postMessage({ kind: 'build', i })
+    }
+    w.postMessage({ kind: 'init', only: only ? only.split(',') : null })
+    return b
+  } catch {
+    return null
+  }
+})()
+
+const DRIFT = 0.115
+if (window.matchMedia('(pointer: coarse)').matches) when.textContent = 'Drag to travel through time'
+let last = 0
+let slow = 0
+let good = 0
+let settled = -1
+
+function size() {
+  const css = Math.max(1, canvas.clientWidth * canvas.clientHeight)
+  const cap = Math.sqrt(4.2e6 / css)
+  const dpr = Math.min(window.devicePixelRatio || 1, 2, cap) * state.res
+  R.state.grainPx = 0.8 * Math.max(1, dpr * 0.72)
+  const w = Math.max(2, Math.round(canvas.clientWidth * dpr))
+  const h = Math.max(2, Math.round(canvas.clientHeight * dpr))
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w
+    canvas.height = h
+  }
+  return [w, h]
+}
+
+function years(pos) {
+  const j = Math.floor(pos)
+  const f = pos - j
+  const a = stage.scenes[stage.mod(j)].def.ma
+  const b = stage.scenes[stage.mod(j + 1)].def.ma
+  const u = smooth(0.25, 0.92, f)
+  if (b > a) return u < 0.5 ? a : b
+  return a + (b - a) * u
+}
+
+function caption() {
+  if (!state.started) return
+  const y = years(state.pos)
+  const text = y < 0.5 ? 'Today' : `${Math.round(y)} million years ago`
+  if (when.textContent !== text) when.textContent = text
+  const j = stage.mod(Math.round(state.pos))
+  if (Math.abs(state.pos - Math.round(state.pos)) < 0.12 && j !== settled) {
+    settled = j
+    status.textContent = stage.scenes[j].def.alt ?? ''
+  }
+}
+
+function ensure() {
+  const j = Math.floor(state.pos)
+  const far = (i) => {
+    const d = stage.mod(i - j)
+    return d > 4 && d < stage.count - 2
+  }
+  for (const s of stage.scenes) if (s.built && far(s.i)) stage.release(s.i)
+  if (builder) for (const i of [...builder.ready.keys()]) if (far(i)) builder.ready.delete(i)
+  const bg = builder && builder.alive
+  for (const d of [0, 1, 2, -1, 3]) {
+    const s = stage.scenes[stage.mod(j + d)]
+    if (s.built) continue
+    if (bg) {
+      if (builder.ready.has(s.i)) {
+        const pre = builder.ready.get(s.i)
+        builder.ready.delete(s.i)
+        stage.build(s.i, pre || undefined)
+        return true
+      }
+      builder.ask(s.i)
+      if (d === 0 || (d === 1 && state.pos - j > 0.1)) {
+        stage.build(s.i)
+        return true
+      }
+      continue
+    }
+    if (d !== 3) {
+      stage.build(j + d)
+      return true
+    }
+  }
+  return false
+}
+
+function paint() {
+  const [w, h] = size()
+  R.state.time = Math.floor(state.time * 12) / 12
+  R.state.boilK = Math.floor(state.time * 6)
+  R.state.boil = still.matches && !shot ? 0 : 1
+  const k = canvas.width / Math.max(1, canvas.clientWidth)
+  return stage.paint(w, h, state.pos, state.time, {
+    look: state.look,
+    intro: state.intro,
+    point: state.point ? [state.point[0] * k, state.point[1] * k] : null,
+    pointing: performance.now() - state.pointed < 4000,
+    poke: state.poke ? { x: state.poke.x * k, y: state.poke.y * k, time: state.poke.time } : null
+  })
+}
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000 || 0)
+  last = now
+  const idle = now - state.touched > 2200
+  const speed = Math.log(stage.scenes[stage.mod(Math.floor(state.pos))].R)
+  const ff = state.goal - Math.floor(state.goal)
+  const pace = 0.42 + 1.25 * Math.pow(Math.sin(Math.PI * ff), 2)
+  if (!state.paused && !still.matches && idle && state.started) state.goal += ((DRIFT * pace) / speed) * dt
+  if (state.intro < 1) state.intro = Math.min(1, state.intro + dt * 0.16)
+  const d = state.goal - state.pos
+  state.pos += d * (1 - Math.exp(-dt * 7))
+  if (!still.matches || Math.abs(d) > 1e-4) state.time += dt
+  state.look[0] += (state.pointer[0] - state.look[0]) * (1 - Math.exp(-dt * 4))
+  state.look[1] += (state.pointer[1] - state.look[1]) * (1 - Math.exp(-dt * 4))
+  const t0 = performance.now()
+  paint()
+  caption()
+  const cost = performance.now() - t0
+  if (dt > 0.026) {
+    slow++
+    good = 0
+  } else {
+    slow = Math.max(0, slow - 0.5)
+    good++
+  }
+  if (slow > 30 && state.res > 0.5) {
+    state.res = Math.max(0.5, state.res * 0.85)
+    slow = 0
+  }
+  if (good > 300 && state.res < 1) {
+    state.res = Math.min(1, state.res * 1.08)
+    good = 0
+  }
+  if (cost < 8) ensure()
+  requestAnimationFrame(frame)
+}
+
+function travel(delta) {
+  const speed = Math.log(stage.scenes[stage.mod(Math.floor(state.pos))].R)
+  state.goal += delta / speed
+  state.touched = performance.now()
+  begin()
+}
+
+function begin() {
+  if (state.started) return
+  state.started = true
+}
+
+function setPaused(p) {
+  state.paused = p
+  pauseButton.setAttribute('aria-pressed', String(p))
+  pauseButton.textContent = p ? 'Play' : 'Pause'
+}
+
+if (shot) {
+  document.documentElement.classList.add('shot')
+  stage.build(Math.floor(state.pos))
+  stage.build(Math.floor(state.pos) + 1)
+  paint()
+  window.__set = async (o = {}) => {
+    if (o.pos != null) state.pos = o.pos
+    if (o.time != null) state.time = o.time
+    if (o.intro != null) state.intro = o.intro
+    if (o.lookx != null) state.look = [o.lookx, o.looky ?? 0]
+    if (o.px != null) {
+      state.point = [o.px, o.py]
+      state.pointed = performance.now()
+    }
+    if (o.poke) state.poke = { x: o.px, y: o.py, time: state.time - (o.pokeAge ?? 0) }
+    const j = Math.floor(state.pos)
+    for (const sc of stage.scenes) {
+      if (!sc.built) continue
+      const d = stage.mod(sc.i - j)
+      if (d > 2 && d < stage.count - 1) stage.release(sc.i)
+    }
+    stage.build(j - 1)
+    stage.build(j)
+    stage.build(j + 1)
+    stage.build(j + 2)
+    paint()
+    const t0 = performance.now()
+    let frames = 0
+    if (o.bench) {
+      R.gl.finish()
+      const b0 = performance.now()
+      for (let i = 0; i < 30; i++) {
+        paint()
+        frames++
+      }
+      R.gl.finish()
+      await new Promise((r) => requestAnimationFrame(r))
+      return { ms: (performance.now() - b0) / frames, draws: stage.stats.draws, tris: Math.round(stage.stats.tris), build: stage.stats.build }
+    }
+    paint()
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    return { draws: stage.stats.draws, tris: Math.round(stage.stats.tris), build: stage.stats.build, wait: Math.round(performance.now() - t0) }
+  }
+  window.__bench = async (n = 90, p0 = 0, p1 = 1) => {
+    const j0 = Math.floor(p0)
+    for (const sc of stage.scenes) {
+      if (!sc.built) continue
+      const d = stage.mod(sc.i - j0)
+      if (d > 3 && d < stage.count - 1) stage.release(sc.i)
+    }
+    for (const d of [-1, 0, 1, 2, 3]) stage.build(j0 + d)
+    const times = []
+    let lastT = performance.now()
+    for (let i = 0; i < n; i++) {
+      state.pos = p0 + ((p1 - p0) * i) / n
+      state.time += 1 / 60
+      paint()
+      await new Promise((r) => requestAnimationFrame(r))
+      const now = performance.now()
+      times.push(now - lastT)
+      lastT = now
+    }
+    const worst = times.indexOf(Math.max(...times))
+    times.sort((a, b) => a - b)
+    return { worstAt: +(p0 + ((p1 - p0) * worst) / n).toFixed(2), median: +times[n >> 1].toFixed(1), p90: +times[Math.floor(n * 0.9)].toFixed(1), max: +times[n - 1].toFixed(1), size: [canvas.width, canvas.height] }
+  }
+  window.__ready = true
+} else {
+  stage.build(Math.floor(state.pos))
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault()
+      const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 600 : 1
+      travel(clamp(e.deltaY * unit, -400, 400) * 0.0016)
+    },
+    { passive: false }
+  )
+  let drag = null
+  const touches = new Map()
+  let spread = 0
+  const gap = () => {
+    const [a, b] = [...touches.values()]
+    return Math.hypot(a[0] - b[0], a[1] - b[1])
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    touches.set(e.pointerId, [e.clientX, e.clientY])
+    if (touches.size === 2) spread = gap()
+    drag = { y: e.clientY, moved: 0 }
+    canvas.setPointerCapture(e.pointerId)
+    const r = canvas.getBoundingClientRect()
+    state.point = [e.clientX - r.left, e.clientY - r.top]
+    state.pointed = performance.now()
+  })
+  canvas.addEventListener('pointermove', (e) => {
+    const r = canvas.getBoundingClientRect()
+    state.pointer = [((e.clientX - r.left) / r.width - 0.5) * 2, ((e.clientY - r.top) / r.height - 0.5) * 2]
+    state.point = [e.clientX - r.left, e.clientY - r.top]
+    state.pointed = performance.now()
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY])
+    if (touches.size === 2) {
+      const g = gap()
+      if (spread > 0 && g > 0) travel(Math.log(g / spread) * 1.1)
+      spread = g
+      if (drag) drag.moved = 99
+      return
+    }
+    if (!drag) return
+    const dy = drag.y - e.clientY
+    drag.y = e.clientY
+    drag.moved += Math.abs(dy)
+    travel(dy * 0.0042)
+  })
+  const drop = () => {
+    drag = null
+  }
+  canvas.addEventListener('pointerup', (e) => {
+    if (drag && drag.moved < 7) {
+      const r = canvas.getBoundingClientRect()
+      state.poke = { x: e.clientX - r.left, y: e.clientY - r.top, time: state.time }
+      begin()
+    }
+    touches.delete(e.pointerId)
+    drop()
+  })
+  canvas.addEventListener('pointercancel', (e) => {
+    touches.delete(e.pointerId)
+    drop()
+  })
+  canvas.addEventListener('pointerleave', () => {
+    if (!drag) state.pointer = [0, 0]
+  })
+  window.addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return
+    if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+      e.preventDefault()
+      travel(e.key === 'PageDown' ? 0.7 : 0.22)
+    } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+      e.preventDefault()
+      travel(e.key === 'PageUp' ? -0.7 : -0.22)
+    } else if (e.key === ' ') {
+      e.preventDefault()
+      begin()
+      setPaused(!state.paused)
+    }
+  })
+  pauseButton.addEventListener('click', () => {
+    begin()
+    setPaused(!state.paused)
+  })
+  setTimeout(begin, 5200)
+  window.__deep = { stage, state, builder }
+  window.__ready = true
+  requestAnimationFrame(frame)
+}
