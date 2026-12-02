@@ -70,6 +70,26 @@ The crayon and the pen are a real-time port of the tools made for the film *Stil
 one sheet of paper), where each frame took a fraction of a second on the CPU. Here they run in a shader, and the line
 trembles on twos as it did there.
 
+## The film
+
+A 55-second square film of one lap, with a soundtrack composed and rendered in JavaScript.
+
+```bash
+node film/master.mjs     # composes the score, plays it on recorded instruments, masters it: film/out/score.wav
+node film/capture.mjs    # draws every frame of the site in headless Chrome: film/out/silent.mp4
+ffmpeg -i film/out/silent.mp4 -i film/out/score.wav -c:v copy -c:a aac -b:a 256k -shortest -movflags +faststart deep-time.mp4
+```
+
+- `film/plan.mjs` is the shared clock: 96 BPM, 22 bars. Bar 0 draws the dawn on; in each of bars 1 to 20 the camera
+  zooms through one scene and the next fills the screen on the downbeat; bar 21 holds on the dawn for the last chord.
+- `film/score.mjs` is the music: solo piano at the dawn, running strings for the chase, timpani for the fire, a harp
+  sea, a horn for the giants, pizzicato for the hunt, a tutti at the duel, a sudden hush for the last evening, a soft
+  swelling chord at the light (no bang), single notes in the night, a rising harp for green again, and the opening
+  call again for the robin, with glockenspiel chirps.
+- `film/sound.mjs` is the sampler, reverb and limiter. The instruments are CC0 recordings (Versilian Community Sample
+  Library and VSCO 2 Community Edition) from `~/Film-Studio/library/sounds`, chosen with its `sound-packs` helper
+  (set `SOUND_PACKS` to that helper's path if the library lives elsewhere). `ffmpeg` is needed for the last steps.
+
 ## Looking at a scene
 
 ```bash
