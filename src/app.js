@@ -20,7 +20,7 @@ let R = null
 let failure = ''
 const r0 = performance.now()
 try {
-  R = createRenderer(canvas)
+  R = createRenderer(canvas, { lite: r1 || params.has('lite') })
 } catch (err) {
   failure = String((err && err.message) || err)
 }
@@ -59,12 +59,13 @@ const state = {
   point: null,
   pointed: -1e9,
   poke: null,
-  intro: shot || still.matches || params.has('pos') ? 1 : 0.2,
+  intro: shot || still.matches || params.has('pos') || r1 ? 1 : 0.2,
   loop: null,
   rush: false,
   drawn: false,
-  res: 1
+  res: r1 ? 1 / Math.min(Math.max(window.devicePixelRatio || 1, 1), 2) : 1
 }
+const LOWEST = r1 ? 0.75 / Math.min(Math.max(window.devicePixelRatio || 1, 1), 2) : 0.5
 state.goal = state.pos
 
 const builder = (() => {
@@ -211,12 +212,14 @@ function paint() {
     point: state.point ? [state.point[0] * k, state.point[1] * k] : null,
     pointing: performance.now() - state.pointed < 4000,
     poke: state.poke ? { x: state.poke.x * k, y: state.poke.y * k, time: state.poke.time } : null,
-    clock: state.loop ? loopClock(state.loop) : null
+    clock: state.loop ? loopClock(state.loop) : null,
+    liveRate: r1 ? 8 : 12,
+    liveBudget: r1 ? 1 : Infinity
   })
 }
 
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000 || 0)
+  const dt = Math.min(r1 ? 0.34 : 0.1, (now - last) / 1000 || 0)
   last = now
   const idle = now - state.touched > 2200
   const speed = Math.log(stage.scenes[stage.mod(Math.floor(state.pos))].R)
@@ -245,8 +248,8 @@ function frame(now) {
     slow = Math.max(0, slow - 0.5)
     good++
   }
-  if (slow > 30 && state.res > 0.5) {
-    state.res = Math.max(0.5, state.res * 0.85)
+  if (slow > 30 && state.res > LOWEST) {
+    state.res = Math.max(LOWEST, state.res * 0.85)
     slow = 0
   }
   if (good > 300 && state.res < 1) {
@@ -254,7 +257,7 @@ function frame(now) {
     good = 0
   }
   if (cost < 8) ensure()
-  if (meter) meter(dt, probeRows)
+  if (meter) meter(dt, cost, probeRows)
   requestAnimationFrame(frame)
 }
 
@@ -262,7 +265,9 @@ function probeRows() {
   const built = Object.values(stage.stats.build)
   const slowest = built.reduce((a, b) => Math.max(a, b.ms), 0)
   return {
-    canvas: `${canvas.width}×${canvas.height}${state.res < 1 ? ` (res ${state.res.toFixed(2)})` : ''}`,
+    canvas: `${canvas.width}×${canvas.height}${R.lite ? ' lite' : ''}`,
+    live: stage.stats.live,
+    tick: stage.stats.tick,
     builds: `${built.length} built, slowest ${slowest} ms, ${built.filter((b) => b.worker).length} in worker`,
     scene: `${stage.scenes[stage.mod(Math.floor(state.pos))].def.id} ${(state.pos - Math.floor(state.pos)).toFixed(2)}`
   }
@@ -361,10 +366,19 @@ if (shot) {
     for (const d of [-1, 0, 1, 2, 3]) stage.build(j0 + d)
     const times = []
     let lastT = performance.now()
+    let tick = 0
+    let live = 0
+    let lives = 0
+    let js = 0
     for (let i = 0; i < n; i++) {
       state.pos = p0 + ((p1 - p0) * i) / n
       state.time += 1 / 60
+      const c0 = performance.now()
       paint()
+      js += performance.now() - c0
+      tick += stage.stats.tick
+      live += stage.stats.live
+      lives += stage.stats.lives
       await new Promise((r) => requestAnimationFrame(r))
       const now = performance.now()
       times.push(now - lastT)
@@ -372,7 +386,7 @@ if (shot) {
     }
     const worst = times.indexOf(Math.max(...times))
     times.sort((a, b) => a - b)
-    return { worstAt: +(p0 + ((p1 - p0) * worst) / n).toFixed(2), median: +times[n >> 1].toFixed(1), p90: +times[Math.floor(n * 0.9)].toFixed(1), max: +times[n - 1].toFixed(1), size: [canvas.width, canvas.height] }
+    return { js: +(js / n).toFixed(2), tick: +(tick / n).toFixed(2), live: +(live / n).toFixed(2), livePerUpdate: +(live / Math.max(1, lives)).toFixed(2), worstAt: +(p0 + ((p1 - p0) * worst) / n).toFixed(2), median: +times[n >> 1].toFixed(1), p90: +times[Math.floor(n * 0.9)].toFixed(1), max: +times[n - 1].toFixed(1), size: [canvas.width, canvas.height] }
   }
   window.__ready = true
 } else {

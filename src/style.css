@@ -171,9 +171,7 @@ html[data-device="r1"] #pause {
 }
 
 #probe div {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 #sorry .rows div {

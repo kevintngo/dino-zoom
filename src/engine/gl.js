@@ -45,10 +45,10 @@ export function hex(c) {
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255]
 }
 
-export function createRenderer(canvas) {
+export function createRenderer(canvas, o = {}) {
   const gl = canvas.getContext('webgl2', { antialias: false, stencil: true, alpha: false, depth: false, premultipliedAlpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: false })
   if (!gl) return null
-  const stroke = program(gl, STROKE_VS, STROKE_FS)
+  const stroke = program(gl, STROKE_VS, o.lite ? STROKE_FS.replace('#version 300 es\n', '#version 300 es\n#define LITE 1\n') : STROKE_FS)
   const flat = program(gl, FLAT_VS, FLAT_FS)
   const paper = makePaper(512)
   const tex = gl.createTexture()
@@ -231,5 +231,5 @@ export function createRenderer(canvas) {
     gl.stencilFunc(gl.EQUAL, n, 0xff)
   }
 
-  return { gl, state, mesh, shape, begin, draw, fill, cut, level, only }
+  return { gl, state, mesh, shape, begin, draw, fill, cut, level, only, lite: !!o.lite }
 }

@@ -85,7 +85,10 @@ export function createStage(R, defs) {
   const N = defs.length
   const mod = (i) => ((i % N) + N) % N
   const scenes = layout(defs)
-  const stats = { draws: 0, tris: 0, build: {} }
+  const stats = { draws: 0, tris: 0, build: {}, live: 0, lives: 0, tick: 0 }
+  let liveRate = 12
+  let liveBudget = Infinity
+  let liveSpent = 0
 
   function build(j, pre) {
     const s = scenes[mod(j)]
@@ -184,12 +187,16 @@ export function createStage(R, defs) {
     const X = [n0 * k, 0, 0, n0 * k, Nx[4] + n0 * (s.P[0] * (1 - k) - k * s.center[0]) + look[0] * lean * n0, Nx[5] + n0 * (s.P[1] * (1 - k) - k * s.center[1]) + look[1] * lean * n0]
     const st = timeOf(s)
     if (l.live) {
-      const key = Math.floor(st * 12)
-      if (key !== l.liveKey) {
+      const key = Math.floor(st * liveRate)
+      if (key !== l.liveKey && liveSpent < liveBudget) {
+        const t0 = performance.now()
         l.liveKey = key
         l.ink.reset()
-        l.live(l.ink, key / 12, s.env ?? { f, a, m })
+        l.live(l.ink, key / liveRate, s.env ?? { f, a, m })
         l.mesh.update(l.ink.data())
+        liveSpent++
+        stats.lives++
+        stats.live += performance.now() - t0
       }
     }
     R.draw(l.mesh, X, W, H, { zoom: sc, reveal, span: l.veil ? 0.45 : l.span, fade, bones: l.rig ? l.rig.mats : undefined, paper: s.paper, wind: l.wind, time: clock ? Math.floor(st * 12) / 12 : undefined })
@@ -205,7 +212,9 @@ export function createStage(R, defs) {
     const env = { f, a, m, time: st, pointer: s.pointer ?? [s.center[0], s.center[1]], pointing, poke: null }
     if (poke) env.poke = { x: (poke.x - Nx[4]) / Nx[0] + s.center[0], y: (poke.y - Nx[5]) / Nx[3] + s.center[1], age: frameTime - poke.time }
     s.env = env
+    const k0 = performance.now()
     for (const fn of s.ticks) fn(st, env)
+    stats.tick += performance.now() - k0
     for (const l of s.layers) if (l.rig) l.rig.solve()
     const next = scenes[mod(j + 1)]
     const open = f > 0.14 && depth < 2 && !s.def.solo
@@ -237,6 +246,12 @@ export function createStage(R, defs) {
     point = o.point ?? null
     pointing = !!o.pointing
     poke = o.poke ?? null
+    liveRate = o.liveRate ?? 12
+    liveBudget = o.liveBudget ?? Infinity
+    liveSpent = 0
+    stats.live = 0
+    stats.lives = 0
+    stats.tick = 0
     stats.draws = 0
     stats.tris = 0
     const j = Math.floor(pos)

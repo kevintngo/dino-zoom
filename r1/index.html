@@ -46,6 +46,7 @@ body {
   var probing = /[?&]probe/.test(location.search)
   var failed = false
   var drawn = false
+  var drawnAt = 0
   function el() {
     return document.getElementById('diag')
   }
@@ -53,7 +54,8 @@ body {
     var d = el()
     if (!d) return
     if (probing || failed) d.hidden = false
-    d.textContent = lines.join('\n') + (tail ? '\n' + tail : '')
+    var compact = drawn && !failed && Date.now() - drawnAt > 6000
+    d.textContent = (compact ? lines[1] || '' : lines.join('\n')) + (tail ? '\n' + tail : '')
   }
   function stamp() {
     return ((Date.now() - t0) / 1000).toFixed(1) + 's '
@@ -61,7 +63,10 @@ body {
   function mark(msg) {
     lines.push(stamp() + msg)
     if (lines.length > 10) lines.splice(3, lines.length - 10)
-    if (/^first frame/.test(msg)) drawn = true
+    if (/^first frame/.test(msg)) {
+      drawn = true
+      drawnAt = Date.now()
+    }
     show()
   }
   function fail(msg) {
@@ -128,7 +133,7 @@ body {
 })()
 </script>
 <link rel="preload" href="../assets/fonts/KevinSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../src/style.css?v=2" onload="window.__mark && window.__mark('css loaded')">
+<link rel="stylesheet" href="../src/style.css?v=4" onload="window.__mark && window.__mark('css loaded')">
 </head>
 <body>
 <h1 class="unseen">Deep time: an endless zoom through the history of the dinosaurs</h1>
@@ -142,6 +147,6 @@ body {
 <div id="sorry" hidden></div>
 <div id="diag" hidden></div>
 <noscript><p class="plain">This drawing is made by JavaScript as you watch, so it needs JavaScript turned on.</p></noscript>
-<script type="module" src="../src/app.js?v=2"></script>
+<script type="module" src="../src/app.js?v=4"></script>
 </body>
 </html>

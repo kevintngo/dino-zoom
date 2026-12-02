@@ -248,6 +248,13 @@ vec4 wax() {
   float cs = dot(v_col, vec3(13.1, 71.7, 37.3));
   vec2 off = vec2(h1(cs, 1.0), h1(cs, 2.0));
   float bias = (h1(seed, 77.0) - 0.5) * 0.07;
+#ifdef LITE
+  float thA; float t0A; float lowA;
+  tooth(v_local * (uGrain.z < 0.5 ? uGrain.x : uGrain.y) + off, v_tan, 0.0, thA, t0A, lowA);
+  float film;
+  float cov = waxCover(clamp(thA + bias, 0.0, 1.0), lowA, A, film);
+  float t0 = t0A;
+#else
   float drag = hw0 > 2.0 ? 1.6 : 0.0;
   float thA; float t0A; float lowA; float thB; float t0B; float lowB;
   tooth(v_local * uGrain.x + off, v_tan, drag, thA, t0A, lowA);
@@ -258,6 +265,7 @@ vec4 wax() {
   float cov = mix(covA, covB, uGrain.z);
   float film = mix(filmA, filmB, uGrain.z);
   float t0 = mix(t0A, t0B, uGrain.z);
+#endif
   vec3 col = v_col;
   if (streak > 0.5) {
     float lum = dot(col, vec3(0.3, 0.59, 0.11));
@@ -343,6 +351,13 @@ vec4 pen() {
     D = max(D, blob * 2.1 * (0.55 + 0.45 * base / 2.25));
   }
   if (D <= 0.003) return vec4(0.0);
+#ifdef LITE
+  float thA; float t0A; float lowA;
+  tooth(v_local * (uGrain.z < 0.5 ? uGrain.x : uGrain.y), v_tan, 0.0, thA, t0A, lowA);
+  float t = t0A;
+  float skA = 0.7 * t0A * t0A + 0.5 * pow(t0A, 6.0);
+  float gate = clamp((D - skA) / 0.12 + 0.5, 0.0, 1.0);
+#else
   float thA; float t0A; float lowA; float thB; float t0B; float lowB;
   tooth(v_local * uGrain.x, v_tan, 0.0, thA, t0A, lowA);
   tooth(v_local * uGrain.y, v_tan, 0.0, thB, t0B, lowB);
@@ -350,6 +365,7 @@ vec4 pen() {
   float skA = 0.7 * t0A * t0A + 0.5 * pow(t0A, 6.0);
   float skB = 0.7 * t0B * t0B + 0.5 * pow(t0B, 6.0);
   float gate = mix(clamp((D - skA) / 0.12 + 0.5, 0.0, 1.0), clamp((D - skB) / 0.12 + 0.5, 0.0, 1.0), uGrain.z);
+#endif
   if (gate <= 0.0) return vec4(0.0);
   float de = D * gate * (1.0 + (0.5 - t) * 0.10);
   float ds = de < 1.2 ? de : 1.2 + 2.8 * (1.0 - exp(-(de - 1.2) / 1.9));

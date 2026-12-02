@@ -94,24 +94,33 @@ export function meter(el, cap) {
   let frames = 0
   let t0 = performance.now()
   let worst = 0
+  let js = 0
+  let live = 0
+  let tick = 0
   el.hidden = false
-  return (dt, extra) => {
+  return (dt, cost, extra) => {
+    const x = extra()
     frames++
     worst = Math.max(worst, dt * 1000)
+    js += cost
+    live += x.live
+    tick += x.tick
     const now = performance.now()
     if (now - t0 < 1000) return
     const fps = (frames * 1000) / (now - t0)
-    frames = 0
-    t0 = now
-    const x = extra()
     const [w, h] = cap.view
     const rows = [
-      `WebGL 2 · ${cap.gpu}`,
-      `${w}×${h} at ${+cap.dpr.toFixed(2)}x = ${Math.round(w * cap.dpr)}×${Math.round(h * cap.dpr)} · ${cap.browser}`,
-      `${fps.toFixed(0)} fps · slowest ${worst.toFixed(0)} ms · ${x.canvas}`,
+      `${fps.toFixed(1)} fps · slowest frame ${worst.toFixed(0)} ms`,
+      `js ${(js / frames).toFixed(0)} ms · live ${(live / frames).toFixed(0)} · pose ${(tick / frames).toFixed(0)}`,
+      `drawing ${x.canvas} on ${w}×${h} at ${+cap.dpr.toFixed(2)}x · ${cap.browser}`,
       `${x.builds} · ${x.scene}`
     ]
     el.replaceChildren(...rows.map((r) => Object.assign(document.createElement('div'), { textContent: r })))
+    frames = 0
+    t0 = now
     worst = 0
+    js = 0
+    live = 0
+    tick = 0
   }
 }

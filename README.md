@@ -78,10 +78,14 @@ that window exactly, drawn at the device's own pixel density. Turn the scroll wh
 side button to pause, hold it to rush forward, and tilt the r1 for a little parallax.
 
 - Install it by scanning `r1/qr-app.png` with the r1 (creations, then add with a QR code). The code holds the JSON
-  rabbit's creations use: title, url, description, icon and color, pointing at `https://kevintngo.github.io/dino-zoom/r1/?v=2`.
+  rabbit's creations use: title, url, description, icon and color, pointing at `https://kevintngo.github.io/dino-zoom/r1/?v=3`.
 - `r1/qr-test.png` installs the same page with `?probe`: a readout of the GPU, the window and its real pixels, the
   browser version, frames per second and build times. If the r1's WebView has no WebGL 2, or the shaders fail on its
   GPU, the page shows a report of what it found instead of a blank screen.
+- The r1 is far slower than a laptop (building a scene takes about 4 seconds there), so on it the page draws one canvas
+  pixel per screen point with a lighter paper-grain shader (one grain sample instead of two blended), skips the
+  opening draw-on, rebuilds at most one animated layer per frame, and lets the resolution rise if the frame rate
+  allows. `?lite` turns the lighter shader on anywhere.
 - The page carries its own start-up log, written in plain early JavaScript so it runs before anything else can fail:
   whether the page and WebGL work, each step of loading with its time, memory, and any error. The test code shows it
   all the time; the app shows it only if something fails or nothing is drawn within 15 seconds.
