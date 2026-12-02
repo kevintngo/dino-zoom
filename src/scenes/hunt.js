@@ -375,12 +375,12 @@ const BX = [[0, B0 + 8], [2.2, B0], [4.6, B0 - 4], [5.2, B0 + 8], [5.75, B0 - 40
 const SXK = [[0, S0], [2.4, S0], [3.1, S0 + 6], [5.5, S0 + 4], [6.1, S0 - 4], [8, S0 - 2], [10.5, S0], [14, S0]]
 const TAIL = [[0, 0.2], [2.25, 0.24], [2.62, -0.12], [3.05, 1.25, E.in], [3.35, 1.1, E.out], [4.2, 0.9], [5.3, 0.42], [5.62, 0.38], [5.92, -0.22], [6.25, 0.9, E.in], [6.6, 0.75, E.out], [7.8, 0.28], [10.5, 0.18], [14, 0.2]]
 const TW = [0.3, 0.25, 0.2, 0.15, 0.1]
-const tailRots = (u) => TW.map((w, i) => w * key(u - i * 0.035, TAIL))
+const CALM = 0.38
+const tailRots = (u) => TW.map((w, i) => w * (0.2 + (key(u - i * 0.035, TAIL) - 0.2) * CALM))
 
 function action(S) {
   const B = allosaurus(S, 'alloB', { s: 0.5, rho: 1.07, ground: gB, flip: true, gait: 0.3, colors: { base: C.bark, back: C.bark, warm: C.umber } })
   const St = stegosaurus(S, 'stego', { s: 0.8, rho: 1.14, ground: gS, phase: 3.3, part: 'body', scenery: knoll })
-  const Yo = stegosaurus(S, 'young', { s: 0.34, shadow: false, rho: 1.14, ground: gS, young: true, dy: 4, colors: { base: C.moss, back: C.butter, far: C.pine, plate: C.peach, blush: C.butter, spike: C.sand, rim: C.ivory } })
   const SL = stegosaurus(S, 'stegoLegs', { s: 0.8, rho: 1.14, ground: gS, phase: 3.3, part: 'legs' })
   const box = { fx: null }
   S.live('air', { rho: 1.14 }, (k, t, env) => box.fx && box.fx(k, t, env))
@@ -408,13 +408,13 @@ function action(S) {
     const sa = snap(time - poked.a)
     const sb = snap(time - poked.b)
     const sx = key(u, SXK)
-    const rots = tailRots(u).map((r, i) => r + TW[i] * 1.2 * lash(time - poked.s - i * 0.035))
+    const rots = tailRots(u).map((r, i) => r + TW[i] * 0.45 * lash(time - poked.s - i * 0.035))
     const whip = key(u, [[0, 0], [2.3, 0], [2.7, -0.04], [3.0, 0.05], [3.3, 0.06], [4.2, 0], [5.9, 0], [6.1, 0.04], [6.6, 0], [14, 0]])
     const sq = {
       x: sx,
       tail: rots,
       pitch: whip + key(u, [[0, 0], [5.6, 0], [5.9, -0.08, E.out], [6.5, -0.03], [7.4, 0], [14, 0]]),
-      wag: key(u, [[0, 0.5], [2.5, 0.2], [7, 0.3], [10.5, 0.6], [14, 0.5]]),
+      wag: 0.05,
       up: key(u, [[0, 0.15], [2.4, 0.1], [3.0, 0.4], [5.4, 0.2], [5.9, 0.7, E.out], [6.6, 0.45], [8, 0.2], [14, 0.15]]),
       nod: key(u, [[0, 0], [5.8, 0], [5.95, -0.25], [6.4, 0.1], [7, 0], [14, 0]]),
       pant: key(u, [[0, 0], [3.4, 0], [4.2, 1], [9.5, 1], [11, 0], [14, 0]]),
@@ -453,17 +453,8 @@ function action(S) {
       look: St.state.head
     })
 
-    const duck = Math.max(key(u, [[0, 0], [2.2, 0], [2.6, 1], [4.0, 1], [5.0, 0.1], [5.5, 0.1], [5.8, 1], [6.8, 1], [8, 0], [14, 0]]), 0)
-    Yo.pose(t, {
-      x: sx + 26 - duck * 6,
-      crouch: duck * 0.9,
-      up: key(u, [[0, 0.5], [2.2, 0.7], [2.6, -0.2], [4.0, -0.2], [5.0, 0.5], [5.6, 0.3], [5.8, -0.2], [6.8, -0.2], [8.2, 0.6], [14, 0.5]]),
-      wag: 1 - duck,
-      blink: duck > 0.8 ? 1 : 0,
-      look: u > 4.4 && u < 8.4 ? B.state.eye : A.state.eye
-    })
   })
-  const act = { A, B, St, Yo, state }
+  const act = { A, B, St, state }
   box.fx = effects(act)
   return act
 }
@@ -514,22 +505,6 @@ function effects(act) {
         puff(k0, x, y, r, p, i * 10 + j)
       }
     }
-    const sw = key(u, [[0, 0], [2.86, 0], [3.0, 1], [3.3, 1], [3.8, 0], [6.0, 0], [6.12, 0.6], [6.32, 0.6], [6.8, 0], [14, 0]])
-    if (sw > 0.03) {
-      const sxk = (v) => key(v, SXK)
-      for (let a = 0; a < 3; a++) {
-        const pts = []
-        for (let q = 0; q <= 7; q++) {
-          const v = Math.min(u, 3.3 + (u > 5 ? 3 : 0)) - 0.3 + (0.3 * q) / 7 - a * 0.015
-          const tip = act.St.tailTip(sxk(v), tailRots(v))
-          const hip = [sxk(v), gS() - 98]
-          const d = Math.hypot(tip[0] - hip[0], tip[1] - hip[1]) || 1
-          const ext = 8 + a * 12
-          pts.push([tip[0] + ((tip[0] - hip[0]) / d) * ext, tip[1] + ((tip[1] - hip[1]) / d) * ext])
-        }
-        k0.wax(pts, { color: a === 1 ? C.mist : C.dusk, w: 3.2, p: 0.85 * sw, seed: 300 + a, boil: 0.3, hand: 0.4 })
-      }
-    }
     for (let i = 0; i < 7; i++) {
       const Rm = rng('hunt-moth', i)
       const side = i % 2 ? 1 : -1
@@ -553,7 +528,7 @@ export default {
   ratio: 5,
   center: [0, -20],
   paper: '#1F2A44',
-  alt: 'Night, 149 million years ago. Under a huge full moon two Allosaurus close in on a Stegosaurus by a stream. One lunges, the spiked tail swings up and meets only air, the other feints from across the water, and a young Stegosaurus shelters under its parent.',
+  alt: 'Night, 149 million years ago. Under a huge full moon two Allosaurus close in on a Stegosaurus by a stream. One lunges, the spiked tail sweeps round and meets only air, and the other feints from across the water.',
   portal: { at: MOON, hole },
   build(S) {
     sky(S)

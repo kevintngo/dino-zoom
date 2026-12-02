@@ -139,8 +139,7 @@ drinks. Window: a dewdrop hanging from a fern. Sauropods are in `src/kit/sauropo
 - **What happens (a loop of about 14 seconds):** two **Allosaurus** (big-headed hunters with a small horn over each
   eye, three-fingered hands, striped) circle a **Stegosaurus** (two rows of tall plates, four tail spikes, small low
   head), which keeps its tail toward them. One lunges; the spiked tail whips across and meets only air as the hunter
-  springs back; dust; the other feints from the far side; the plates flush with color. A small young Stegosaurus
-  shelters under its parent's belly. In the end the hunters stand off, panting, and slink a little way off before
+  springs back; dust; the other feints from the far side; the plates flush with color. In the end the hunters stand off, panting, and slink a little way off before
   they try again. Nothing lands.
 - **Window:** the full moon, low and very large in the middle of the sky: radius about 139, on the farthest plane.
   Veil: the moon's face, a spiral of ivory and butter with grey-blue seas; it un-draws from the center. Rim: a thin
