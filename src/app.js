@@ -9,14 +9,26 @@ const status = document.getElementById('scene')
 const pauseButton = document.getElementById('pause')
 const params = new URLSearchParams(location.search)
 const shot = params.has('shot')
+const r1 = document.documentElement.dataset.device === 'r1'
+const probing = params.has('probe') && !shot
 const still = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-const R = createRenderer(canvas)
+let R = null
+let failure = ''
+try {
+  R = createRenderer(canvas)
+} catch (err) {
+  failure = String((err && err.message) || err)
+}
 if (!R) {
-  document.getElementById('sorry').hidden = false
   document.getElementById('tag').hidden = true
+  const sorry = document.getElementById('sorry')
+  if (r1 || probing) {
+    const { capabilities, report } = await import('./probe.js')
+    report(sorry, { ...capabilities(), error: failure })
+  } else sorry.hidden = false
   window.__ready = true
-  throw new Error('no webgl2')
+  throw new Error(failure || 'no webgl2')
 }
 
 const only = params.get('only')
@@ -39,6 +51,7 @@ const state = {
   poke: null,
   intro: shot || still.matches || params.has('pos') ? 1 : 0.2,
   loop: null,
+  rush: false,
   res: 1
 }
 state.goal = state.pos
@@ -74,7 +87,13 @@ const builder = (() => {
 })()
 
 const DRIFT = 0.115
-if (window.matchMedia('(pointer: coarse)').matches) when.textContent = 'Drag to travel through time'
+const WHEEL = 0.16
+const RUSH = 0.9
+if (!r1 && window.matchMedia('(pointer: coarse)').matches) when.textContent = 'Drag to travel through time'
+const meter = probing ? await (async () => {
+  const p = await import('./probe.js')
+  return p.meter(document.getElementById('probe'), p.capabilities(R.gl))
+})() : null
 let last = 0
 let slow = 0
 let good = 0
@@ -107,7 +126,7 @@ function years(pos) {
 function caption() {
   if (!state.started) return
   const y = years(state.pos)
-  const text = y < 0.5 ? 'Today' : `${Math.round(y)} million years ago`
+  const text = r1 && state.paused ? 'Paused' : y < 0.5 ? 'Today' : `${Math.round(y)} million years ago`
   if (when.textContent !== text) when.textContent = text
   const j = stage.mod(Math.round(state.pos))
   if (Math.abs(state.pos - Math.round(state.pos)) < 0.12 && j !== settled) {
@@ -182,6 +201,7 @@ function frame(now) {
   const ff = state.goal - Math.floor(state.goal)
   const pace = 0.42 + 1.25 * Math.pow(Math.sin(Math.PI * ff), 2)
   if (!state.paused && !still.matches && idle && state.started) state.goal += ((DRIFT * pace) / speed) * dt
+  if (state.rush) state.goal += (RUSH / speed) * dt
   if (state.intro < 1) state.intro = Math.min(1, state.intro + dt * 0.16)
   const d = state.goal - state.pos
   state.pos += d * (1 - Math.exp(-dt * 7))
@@ -208,7 +228,39 @@ function frame(now) {
     good = 0
   }
   if (cost < 8) ensure()
+  if (meter) meter(dt, probeRows)
   requestAnimationFrame(frame)
+}
+
+function probeRows() {
+  const built = Object.values(stage.stats.build)
+  const slowest = built.reduce((a, b) => Math.max(a, b.ms), 0)
+  return {
+    canvas: `${canvas.width}×${canvas.height}${state.res < 1 ? ` (res ${state.res.toFixed(2)})` : ''}`,
+    builds: `${built.length} built, slowest ${slowest} ms, ${built.filter((b) => b.worker).length} in worker`,
+    scene: `${stage.scenes[stage.mod(Math.floor(state.pos))].def.id} ${(state.pos - Math.floor(state.pos)).toFixed(2)}`
+  }
+}
+
+function tilt() {
+  let base = null
+  const feed = (x, y) => {
+    if (!base) base = [x, y]
+    base[0] += (x - base[0]) * 0.02
+    base[1] += (y - base[1]) * 0.02
+    state.pointer = [clamp((x - base[0]) * 2.4, -1, 1), clamp((y - base[1]) * 2.4, -1, 1)]
+  }
+  const acc = window.creationSensors && window.creationSensors.accelerometer
+  if (acc) {
+    Promise.resolve(acc.isAvailable())
+      .then((ok) => ok && acc.start((d) => feed(d.x, -d.y), { frequency: 30 }))
+      .catch(() => {})
+    return
+  }
+  window.addEventListener('devicemotion', (e) => {
+    const g = e.accelerationIncludingGravity
+    if (g && g.x != null) feed(-g.x / 9.81, g.y / 9.81)
+  })
 }
 
 function travel(delta) {
@@ -380,6 +432,22 @@ if (shot) {
     begin()
     setPaused(!state.paused)
   })
+  if (r1) {
+    window.addEventListener('scrollDown', () => travel(WHEEL))
+    window.addEventListener('scrollUp', () => travel(-WHEEL))
+    window.addEventListener('sideClick', () => {
+      begin()
+      setPaused(!state.paused)
+    })
+    window.addEventListener('longPressStart', () => {
+      begin()
+      state.rush = true
+    })
+    window.addEventListener('longPressEnd', () => {
+      state.rush = false
+    })
+    tilt()
+  }
   setTimeout(begin, 5200)
   window.__deep = { stage, state, builder }
   window.__ready = true

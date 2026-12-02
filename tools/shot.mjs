@@ -17,6 +17,7 @@ function parse(argv) {
     else if (a === '--query') o.query = argv[++i]
     else if (a === '--shot') o.shots.push(argv[++i])
     else if (a === '--eval') o.eval = argv[++i]
+    else if (a === '--live') o.live = true
   }
   if (!o.shots.length) o.shots.push('')
   return o
@@ -39,6 +40,7 @@ function launch(profile, w, h) {
         '--no-default-browser-check',
         '--disable-extensions',
         '--mute-audio',
+        ...(process.env.SHOT_FLAGS ? process.env.SHOT_FLAGS.split(' ') : []),
         'about:blank'
       ],
       { stdio: ['ignore', 'ignore', 'pipe'] }
@@ -118,7 +120,7 @@ try {
   await S('Runtime.enable')
   await S('Log.enable')
   await S('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: o.dpr, mobile: false })
-  const url = `http://127.0.0.1:${port}/${o.page}?shot=1${o.query ? '&' + o.query : ''}`
+  const url = o.live ? `http://127.0.0.1:${port}/${o.page}${o.query ? '?' + o.query : ''}` : `http://127.0.0.1:${port}/${o.page}?shot=1${o.query ? '&' + o.query : ''}`
   await S('Page.navigate', { url })
   const evaluate = async (expression) => {
     const r = await S('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
@@ -141,7 +143,18 @@ try {
       const [k, v] = part.split('=')
       state[k] = isNaN(Number(v)) ? v : Number(v)
     }
-    const info = await evaluate(`window.__set(${JSON.stringify(state)})`)
+    let info = null
+    if (o.live) {
+      for (const ev of String(state.events ?? '').split('+').filter(Boolean)) {
+        const [name, count] = ev.split(':')
+        for (let k = 0; k < Number(count ?? 1); k++) {
+          await evaluate(`window.dispatchEvent(new Event(${JSON.stringify(name)}))`)
+          await new Promise((r) => setTimeout(r, 60))
+        }
+      }
+      await new Promise((r) => setTimeout(r, (state.wait ?? 2) * 1000))
+      info = await evaluate('window.__deep ? { pos: +window.__deep.state.pos.toFixed(3), paused: window.__deep.state.paused, res: window.__deep.state.res, probe: (document.getElementById("probe") || { innerText: "" }).innerText.replace(/\\n/g, " | ") } : { sorry: (document.getElementById("sorry") || { innerText: "" }).innerText }')
+    } else info = await evaluate(`window.__set(${JSON.stringify(state)})`)
     const shot = await S('Page.captureScreenshot', { format: 'png' })
     const file = o.shots.length > 1 ? base.replace(/\.png$/, `-${state.tag ?? i}.png`) : base
     fs.writeFileSync(file, Buffer.from(shot.data, 'base64'))

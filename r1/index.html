@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-device="r1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=240, initial-scale=1.0, user-scalable=no">
+<title>Deep time</title>
+<meta name="description" content="An endless zoom through the history of the dinosaurs, drawn live in wax crayon and ballpoint, for the rabbit r1.">
+<meta name="theme-color" content="#F5F0E3">
+<link rel="icon" href="../assets/icon-32.png" type="image/png" sizes="32x32">
+<link rel="preload" href="../assets/fonts/KevinSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../src/style.css">
+</head>
+<body>
+<h1 class="unseen">Deep time: an endless zoom through the history of the dinosaurs</h1>
+<canvas id="zoom" role="img" aria-label="A crayon and ballpoint drawing that zooms forever through the history of the dinosaurs."></canvas>
+<p id="scene" class="unseen" role="status" aria-live="polite"></p>
+<div id="tag">
+  <p id="when">Turn the wheel</p>
+  <button type="button" id="pause" aria-pressed="false" hidden>Pause</button>
+</div>
+<div id="probe" hidden></div>
+<div id="sorry" hidden></div>
+<noscript><p class="plain">This drawing is made by JavaScript as you watch, so it needs JavaScript turned on.</p></noscript>
+<script type="module" src="../src/app.js"></script>
+</body>
+</html>

@@ -63,12 +63,27 @@ you move it.
 | `src/scenes/` | the twenty scenes; their order is in `index.js` |
 | `docs/STORY.md` | the story and every scene's brief |
 | `docs/SCENES.md`, `docs/BRIEF.md` | everything needed to draw a new scene |
-| `tools/shot.mjs` | renders stills with headless Chrome for checking work |
+| `tools/shot.mjs` | renders stills with headless Chrome for checking work; `--live` runs the real page instead (and can fire events such as `events=scrollDown:5`), and `SHOT_FLAGS` passes switches to Chrome, such as `--disable-3d-apis` |
+| `r1/` | the version for the rabbit r1, and its install codes |
 | `lab.html` | a test sheet of the two tools |
 
 The crayon and the pen are a real-time port of the tools made for the film *Still Here* (a history of the dinosaurs on
 one sheet of paper), where each frame took a fraction of a second on the CPU. Here they run in a shader, and the line
 trembles on twos as it did there.
+
+## On the rabbit r1
+
+`r1/` is the same piece as an r1 "creation": a web page that rabbitOS opens in its 240 × 282 portrait window. It fills
+that window exactly, drawn at the device's own pixel density. Turn the scroll wheel to travel through time, click the
+side button to pause, hold it to rush forward, and tilt the r1 for a little parallax.
+
+- Install it by scanning `r1/qr-app.png` with the r1 (creations, then add with a QR code). The code holds the JSON
+  rabbit's creations use: title, url, description, icon and color, pointing at `https://kevintngo.github.io/dino-zoom/r1/`.
+- `r1/qr-test.png` installs the same page with `?probe`: a readout of the GPU, the window and its real pixels, the
+  browser version, frames per second and build times. If the r1's WebView has no WebGL 2, or the shaders fail on its
+  GPU, the page shows a report of what it found instead of a blank screen.
+- The creation's JavaScript hooks are in rabbit's [creations SDK](https://github.com/rabbit-hmi-oss/creations-sdk):
+  `scrollUp`, `scrollDown`, `sideClick`, `longPressStart`, `longPressEnd` and `window.creationSensors`.
 
 ## The film
 
