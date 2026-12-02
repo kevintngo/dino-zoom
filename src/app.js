@@ -257,7 +257,10 @@ function frame(now) {
     good = 0
   }
   if (cost < 8) ensure()
-  if (meter) meter(dt, cost, probeRows)
+  if (meter) {
+    if (meter.length < 3) meter(dt, probeRows)
+    else meter(dt, cost, probeRows)
+  }
   requestAnimationFrame(frame)
 }
 
