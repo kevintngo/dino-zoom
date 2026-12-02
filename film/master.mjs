@@ -31,7 +31,17 @@ for (let i = 0; i < r.L.length; i++) {
   r.L[i] *= gain
   r.R[i] *= gain
 }
-const squeezed = limiter(r.L, r.R, Math.pow(10, -2 / 20), { look: 0.006, release: 0.18 })
+const twice = (a) => {
+  const b = new Float32Array(a.length * 2)
+  b.set(a)
+  b.set(a, a.length)
+  return b
+}
+const L2 = twice(r.L)
+const R2 = twice(r.R)
+const squeezed = limiter(L2, R2, Math.pow(10, -2 / 20), { look: 0.006, release: 0.18 }) / 2
+r.L.set(L2.subarray(r.L.length))
+r.R.set(R2.subarray(r.R.length))
 const final = out + 'score.wav'
 writeWav(final, r.L, r.R)
 const m1 = measure(final)

@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serve } from '../tools/serve.mjs'
-import { at, LENGTH, FPS, SIZE } from './plan.mjs'
+import { at, LENGTH, FPS, SIZE, BAR, FRAMES } from './plan.mjs'
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const out = fileURLToPath(new URL('./out/', import.meta.url))
@@ -85,12 +85,12 @@ try {
     await new Promise((r) => setTimeout(r, 100))
   }
   const first = Math.round(from * fps)
-  const last = Math.round(to * fps)
+  const last = args.to == null && fps === FPS ? FRAMES : Math.round(to * fps)
   const start = Date.now()
   for (let f = first; f < last; f++) {
     const t = f / fps
     const s = at(t)
-    await evaluate(`window.__set(${JSON.stringify({ pos: s.pos, intro: s.intro, time: t })})`)
+    await evaluate(`window.__set(${JSON.stringify({ pos: s.pos, intro: s.intro, time: t, loop: LENGTH, per: BAR })})`)
     const shot = await S('Page.captureScreenshot', { format: 'jpeg', quality: 95, captureBeyondViewport: false })
     const buf = Buffer.from(shot.data, 'base64')
     if (!enc.stdin.write(buf)) await new Promise((r) => enc.stdin.once('drain', r))

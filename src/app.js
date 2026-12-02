@@ -38,6 +38,7 @@ const state = {
   pointed: -1e9,
   poke: null,
   intro: shot || still.matches || params.has('pos') ? 1 : 0.2,
+  loop: null,
   res: 1
 }
 state.goal = state.pos
@@ -82,7 +83,7 @@ let settled = -1
 function size() {
   const css = Math.max(1, canvas.clientWidth * canvas.clientHeight)
   const cap = Math.sqrt(4.2e6 / css)
-  const dpr = Math.min(window.devicePixelRatio || 1, 2, cap) * state.res
+  const dpr = shot ? window.devicePixelRatio || 1 : Math.min(window.devicePixelRatio || 1, 2, cap) * state.res
   R.state.grainPx = 0.8 * Math.max(1, dpr * 0.72)
   const w = Math.max(2, Math.round(canvas.clientWidth * dpr))
   const h = Math.max(2, Math.round(canvas.clientHeight * dpr))
@@ -149,6 +150,14 @@ function ensure() {
   return false
 }
 
+function loopClock({ length, per }) {
+  return (i) => {
+    let d = state.time - i * per
+    d = ((((d + length / 2) % length) + length) % length) - length / 2
+    return 1000 + d
+  }
+}
+
 function paint() {
   const [w, h] = size()
   R.state.time = Math.floor(state.time * 12) / 12
@@ -160,7 +169,8 @@ function paint() {
     intro: state.intro,
     point: state.point ? [state.point[0] * k, state.point[1] * k] : null,
     pointing: performance.now() - state.pointed < 4000,
-    poke: state.poke ? { x: state.poke.x * k, y: state.poke.y * k, time: state.poke.time } : null
+    poke: state.poke ? { x: state.poke.x * k, y: state.poke.y * k, time: state.poke.time } : null,
+    clock: state.loop ? loopClock(state.loop) : null
   })
 }
 
@@ -228,6 +238,7 @@ if (shot) {
     if (o.pos != null) state.pos = o.pos
     if (o.time != null) state.time = o.time
     if (o.intro != null) state.intro = o.intro
+    if (o.loop) state.loop = { length: o.loop, per: o.per }
     if (o.lookx != null) state.look = [o.lookx, o.looky ?? 0]
     if (o.px != null) {
       state.point = [o.px, o.py]

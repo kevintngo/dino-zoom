@@ -160,6 +160,8 @@ export function createStage(R, defs) {
   let W = 1
   let H = 1
   let frameTime = 0
+  let clock = null
+  const timeOf = (s) => (clock ? clock(s.i) : frameTime)
   let look = [0, 0]
   let point = null
   let pointing = false
@@ -180,8 +182,9 @@ export function createStage(R, defs) {
     const n0 = Nx[0]
     const lean = (sc - m) * 0.02
     const X = [n0 * k, 0, 0, n0 * k, Nx[4] + n0 * (s.P[0] * (1 - k) - k * s.center[0]) + look[0] * lean * n0, Nx[5] + n0 * (s.P[1] * (1 - k) - k * s.center[1]) + look[1] * lean * n0]
+    const st = timeOf(s)
     if (l.live) {
-      const key = Math.floor(frameTime * 12)
+      const key = Math.floor(st * 12)
       if (key !== l.liveKey) {
         l.liveKey = key
         l.ink.reset()
@@ -189,7 +192,7 @@ export function createStage(R, defs) {
         l.mesh.update(l.ink.data())
       }
     }
-    R.draw(l.mesh, X, W, H, { zoom: sc, reveal, span: l.veil ? 0.45 : l.span, fade, bones: l.rig ? l.rig.mats : undefined, paper: s.paper, wind: l.wind })
+    R.draw(l.mesh, X, W, H, { zoom: sc, reveal, span: l.veil ? 0.45 : l.span, fade, bones: l.rig ? l.rig.mats : undefined, paper: s.paper, wind: l.wind, time: clock ? Math.floor(st * 12) / 12 : undefined })
     stats.draws++
     stats.tris += l.mesh.count / 3
   }
@@ -198,10 +201,11 @@ export function createStage(R, defs) {
     const s = scenes[mod(j)]
     if (!s.built) return
     if (point) s.pointer = [(point[0] - Nx[4]) / Nx[0] + s.center[0], (point[1] - Nx[5]) / Nx[3] + s.center[1]]
-    const env = { f, a, m, time: frameTime, pointer: s.pointer ?? [s.center[0], s.center[1]], pointing, poke: null }
+    const st = timeOf(s)
+    const env = { f, a, m, time: st, pointer: s.pointer ?? [s.center[0], s.center[1]], pointing, poke: null }
     if (poke) env.poke = { x: (poke.x - Nx[4]) / Nx[0] + s.center[0], y: (poke.y - Nx[5]) / Nx[3] + s.center[1], age: frameTime - poke.time }
     s.env = env
-    for (const fn of s.ticks) fn(frameTime, env)
+    for (const fn of s.ticks) fn(st, env)
     for (const l of s.layers) if (l.rig) l.rig.solve()
     const next = scenes[mod(j + 1)]
     const open = f > 0.14 && depth < 2 && !s.def.solo
@@ -228,6 +232,7 @@ export function createStage(R, defs) {
     W = w
     H = h
     frameTime = time
+    clock = o.clock ?? null
     look = o.look ?? [0, 0]
     point = o.point ?? null
     pointing = !!o.pointing
@@ -249,6 +254,11 @@ export function createStage(R, defs) {
       const Np = [p0, 0, 0, p0, Nx[4] - p0 * prev.at[0], Nx[5] - p0 * prev.at[1]]
       const pm = m * prev.R
       const pf = 1 + (f * Math.log(s.R)) / Math.log(prev.R)
+      const pt = timeOf(prev)
+      const penv = { f: 1, a: 1, m: pm, time: pt, pointer: prev.pointer ?? [prev.center[0], prev.center[1]], pointing, poke: null }
+      prev.env = penv
+      for (const fn of prev.ticks) fn(pt, penv)
+      for (const l of prev.layers) if (l.rig) l.rig.solve()
       for (let i = prev.portalAt; i < prev.layers.length; i++) if (!prev.layers[i].veil && prev.layers[i].rho === 1) drawLayer(prev, prev.layers[i], Np, pm, 1, pf)
     }
     return stats

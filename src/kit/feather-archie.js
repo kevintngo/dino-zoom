@@ -439,14 +439,14 @@ export function archie(S, o = {}) {
         pen([[q[0] - nx * 5 * k, q[1] - ny * 5 * k], [q[0] + nx * 5 * k, q[1] + ny * 5 * k]], { w: 2, p: 0.36, hand: 0.2 })
       }
       const e = f[f.length - 1]
-      const c1 = [e[0] + Math.cos(d) * 12 - nx * 2, e[1] + Math.sin(d) * 12 - ny * 2]
-      const c2 = [e[0] + Math.cos(d) * 23 + nx * 7, e[1] + Math.sin(d) * 23 + ny * 7]
-      const c3 = [e[0] + Math.cos(d) * 25 + nx * 21, e[1] + Math.sin(d) * 25 + ny * 21]
+      const c1 = [e[0] + Math.cos(d) * 12 + nx * 2, e[1] + Math.sin(d) * 12 + ny * 2]
+      const c2 = [e[0] + Math.cos(d) * 23 - nx * 7, e[1] + Math.sin(d) * 23 - ny * 7]
+      const c3 = [e[0] + Math.cos(d) * 25 - nx * 21, e[1] + Math.sin(d) * 25 - ny * 21]
       const claw = spline([e, c1, c2, c3], false, 3)
       ink.wax(claw.slice(0, -2), { color: C.black, w: 9 * k, p: 1.18, hand: 0.2 })
       ink.wax(claw.slice(-4), { color: C.black, w: 4.4, p: 1.18, hand: 0.2 })
-      ink.wax(claw.slice(1, 6).map((p) => [p[0] - nx * 2.4, p[1] - ny * 2.4]), { color: C.stone, w: 2.4, p: 0.95, hand: 0.2 })
-      pen(claw.map((p) => [p[0] + nx * 3.5, p[1] + ny * 3.5]), { ink: 'night', w: 2.2, p: 0.8, hand: 0.3 })
+      ink.wax(claw.slice(1, 6).map((p) => [p[0] + nx * 2.4, p[1] + ny * 2.4]), { color: C.stone, w: 2.4, p: 0.95, hand: 0.2 })
+      pen(claw.map((p) => [p[0] - nx * 3.5, p[1] - ny * 3.5]), { ink: 'night', w: 2.2, p: 0.8, hand: 0.3 })
     })
   }
   ink.bind(rig.rigid('hand'), () => {

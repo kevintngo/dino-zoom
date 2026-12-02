@@ -195,6 +195,8 @@ export function createRenderer(canvas) {
     gl.uniform1f(stroke.u.uCount, m.strokes || 1)
     gl.uniform1f(stroke.u.uFade, o.fade ?? 1)
     gl.uniform1f(stroke.u.uWind, (o.wind ?? 1) * state.wind)
+    gl.uniform1f(stroke.u.uTime, o.time ?? state.time)
+    gl.uniform1f(stroke.u.uBoilK, o.time == null ? state.boilK : Math.floor(o.time * 6))
     gl.uniform3fv(stroke.u.uBones, o.bones ?? IDENTITY_BONES)
     gl.bindVertexArray(m.vao)
     gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0)
